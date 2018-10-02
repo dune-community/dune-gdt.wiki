@@ -27,8 +27,9 @@ and say `u` contains the solution to a PDE over a computational domain `\Omega` 
 || u ||_{L^p}^p := \int_\Omega |u|^p
 ```
 
-## One way to achieve this is the following:
+One way to achieve this is by providing a custom local integrand, using lambda expressions:
 
+**Example (i)**
 ```c++
 // additional includes
 #include <cmath>
@@ -53,4 +54,36 @@ l_3_functional.assemble(/*thread_parallel=*/true);
 const double QoI = std::cbrt(l_3_functional.result());
 ```
 
-## Without our 
+The above is mathematically equivalent to the following (more oldschool) code:
+
+**Example (ii)**
+```c++
+// additional includes
+#include <cmath>
+
+#include <dune/geometry/quadraturerules.hh>
+
+// additional code
+auto local_u = u.local_function();
+double QoI = 0.0;
+for (auto&& element : elements(grid_view)) {
+  local_u->bind(element);
+  for (auto&& quadrature_point : QuadratureRules<double, 1>::rule(element.geometry().type(), local_u->order(0 * 3))) {
+    const auto local_x = quadrature_point.position();
+    // integration factors
+    const auto integration_factor = element.geometry().integrationElement(local_x);
+    const auto quadrature_weight = quadrature_point.weight();
+    // compute the integrand
+    QoI += std::pow(std::abs(local_u->evaluate_set(local_x).at(0)), 3) * integration_factor * quadrature_weight;
+  }
+}
+
+QoI = std::cbrt(QoI);
+```
+
+How do these examples compare?
+
+* example (ii) requires knowledge of quadrature rules, example (i) requires knowledge about functionality of dune-gdt
+* we see eveything that happens in example (ii), but the structure of the local integrand might be more clear in example (i), especially if integrands get more complicated
+* example (i) allows for a sequantial and (thread) parallel execution
+* example (i) allows for an arbitrary amount of other objects to be assembled in the same grid walk
