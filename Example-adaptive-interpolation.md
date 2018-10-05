@@ -1,6 +1,6 @@
 Note: this example requires the new [refactor-space-interface branch](https://github.com/ftalbrecht/dune-gdt/tree/refactor-space-interface).
 
-In this example we adaptively refine a grid to minimze the `L^2` interpolation error when interpolating `cosh` in piecewise constant finite volume space.
+In this example we adaptively refine a grid to minimze the `L^2` interpolation error when interpolating `cosh` in a piecewise constant finite volume space.
 This only serves to study how to keep data which is associated with the grid (say a DoF vector) across adaptation, that is: what is required for restriction/prolongation.
 (Thus it is a quite artificial example.)
 We simply use the local interpolation error as indicators to refine grid elements with a Dörfler strategy (and also coarsen, to have a reason to study restriction).
