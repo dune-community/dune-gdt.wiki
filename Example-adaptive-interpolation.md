@@ -3,7 +3,7 @@ This only serves to study how to keep data which is associated with the grid (sa
 (Thus it is a quite artificial example.)
 We simply use the local interpolation error as indicators to refine grid elements with a Dörfler strategy (and also coarsen, to have a reason to study restriction).
 
-**Update begins**: parts of the original example have found their way into the library by now. The updated example can be found (in the new-master branch)[https://github.com/dune-community/dune-gdt/blob/new-master/examples/adaptive-interpolation.cc] (the old example is kept below for future reference). The relevant changes in the main are the use of the (AdaptiveHelper)[https://github.com/dune-community/dune-gdt/blob/new-master/dune/gdt/discretefunction/adaptation.hh], parts on the main now look like:
+**Update begins**: parts of the original example have found their way into the library by now. The updated example can be found [in the new-master branch](https://github.com/dune-community/dune-gdt/blob/new-master/examples/adaptive-interpolation.cc) (the old example is kept below for future reference). The relevant changes in the main are the use of the [AdaptiveHelper](https://github.com/dune-community/dune-gdt/blob/new-master/dune/gdt/discretefunction/adaptation.hh), parts of the main now look like:
 
 ```c++
     // fake solution to demonstrate restriction/prolongation
