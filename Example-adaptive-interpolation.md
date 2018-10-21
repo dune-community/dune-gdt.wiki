@@ -1,9 +1,52 @@
-Note: this example requires the new [refactor-space-interface branch](https://github.com/ftalbrecht/dune-gdt/tree/refactor-space-interface).
-
 In this example we adaptively refine a grid to minimze the `L^2` interpolation error when interpolating `cosh` in a piecewise constant finite volume space.
 This only serves to study how to keep data which is associated with the grid (say a DoF vector) across adaptation, that is: what is required for restriction/prolongation.
 (Thus it is a quite artificial example.)
 We simply use the local interpolation error as indicators to refine grid elements with a Dörfler strategy (and also coarsen, to have a reason to study restriction).
+
+**Update begins**: parts of the original example have found their way into the library by now. The updated example can be found (in the new-master branch)[https://github.com/dune-community/dune-gdt/blob/new-master/examples/adaptive-interpolation.cc] (the old example is kept below for future reference). The relevant changes in the main are the use of the (AdaptiveHelper)[https://github.com/dune-community/dune-gdt/blob/new-master/dune/gdt/discretefunction/adaptation.hh], parts on the main now look like:
+
+```c++
+    // fake solution to demonstrate restriction/prolongation
+    auto fv_space = GDT::make_finite_volume_space<1>(grid_view);
+    auto current_solution = GDT::make_discrete_function<V>(fv_space);
+    GDT::interpolate(cosh, current_solution);
+
+    // the main adaptation loop
+    auto helper = make_adaptation_helper(grid, current_solution);
+    const double tolerance = DXTC_CONFIG_GET("tolerance", 1e-3);
+    size_t counter = 0;
+    while (true) {
+      logger.info() << "step " << counter << ", space has " << fv_space.mapper().size() << " DoFs" << std::endl;
+      current_solution.visualize("interpolated_function_" + XT::Common::to_string(counter));
+
+      // compute local L^2 errors
+      const auto local_errors = compute_local_l2_norms(current_solution - cosh.as_grid_function(grid_view), grid_view);
+      logger.info() << "  relative interpolation error: " << local_errors.l2_norm() / reference_norm << std::endl;
+      if (local_errors.l2_norm() / reference_norm < tolerance) {
+        logger.info() << "target accuracy reached, terminating!" << std::endl;
+        break;
+      }
+
+      // use these as indicators for grid refinement
+      mark_elements(grid,
+                    grid_view,
+                    local_errors,
+                    DXTC_CONFIG_GET("mark.refine_factor", 0.25),
+                    DXTC_CONFIG_GET("mark.coarsen_factor", 0.01));
+
+      // adapt the grid (restricts/prolongs the solution)
+      helper.preAdapt();
+      helper.adapt();
+      helper.postAdapt();
+
+      // now that the grid is adapted, interpolate the function on the new grid
+      GDT::interpolate(cosh, current_solution);
+
+      ++counter;
+    }
+```
+
+**update ends: below is the original code**
 
 The following code is simply the complete `dune-gdt/examples/adaptive-integration.cc` file, which currently resides somewhere in Felix' repository, but I copy it here for future reference.
 Whenever you encounter something like
