@@ -227,7 +227,8 @@ Now we are in the position to clear all Dirichlet Dofs and to solve the linear s
 dirichlet_constraints.apply(lhs_op.matrix(), rhs_func.vector());
 
 auto solution = make_discrete_function<V>(space);
-XT::LA::make_solver(lhs_op.matrix()).apply(rhs_func.vector(), solution.dofs().vector());
+XT::LA::make_solver(lhs_op.matrix()).apply(rhs_func.vector(),
+                                           solution.dofs().vector());
 
 solution.visualize("solution");
 ```
@@ -237,14 +238,19 @@ solution.visualize("solution");
   - different solvers are available by
     ```c++
     auto linear_solver = XT::LA::make_solver(lhs_op.matrix());
-    for (auto type : {"superlu", "bicgstab.ssor", "bicgstab.amg.ssor", "bicgstab.amg.ilu0"})
+    for (auto type : {"superlu",
+                      "bicgstab.ssor",
+                      "bicgstab.amg.ssor",
+                      "bicgstab.amg.ilu0"})
       linear_solver.apply(rhs_func.vector(), solution.dofs().vector(), type);
     ```
 
 Apart from creating the data functions, the complete code to solve the stationary heat equation with trivial Dirichlet boundary values for given data functions is:
 
 ```c++
-auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/0., /*upper_right=*/1., /*num_elements=*/128);
+auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/0.,
+                                        /*upper_right=*/1.,
+                                        /*num_elements_per_dim=*/128);
 auto grid_view = grid.leaf_view();
 
 XT::Grid::NormalBasedBoundaryInfo<I> boundary_info;
@@ -256,11 +262,13 @@ boundary_info.register_new_normal({1., 0.}, new XT::Grid::DirichletBoundary());
 auto space = make_continuous_lagrange_space(grid_view, /*polorder=*/1);
 
 auto lhs_op = make_matrix_operator<M>(space, Stencil::element);
-lhs_op.append(LocalElementIntegralBilinearForm<E>(LocalEllipticIntegrand<E>(diff_f, diff_t)));
+lhs_op.append(LocalElementIntegralBilinearForm<E>(LocalEllipticIntegrand<E>(diff_f,
+                                                                            diff_t)));
 
 auto rhs_func = make_vector_functional<V>(space);
 rhs_func.append(LocalElementIntegralFunctional<E>(
-    local_binary_to_unary_element_integrand(force.as_grid_function<E>(), LocalElementProductIntegrand<E>())));
+    local_binary_to_unary_element_integrand(LocalElementProductIntegrand<E>(),
+                                            force.as_grid_function<E>())));
 
 auto dirichlet_constraints = make_dirichlet_constraints(space, boundary_info);
 
@@ -272,7 +280,8 @@ walker.walk(/*thread_parallel=*/true);
 
 dirichlet_constraints.apply(lhs_op.matrix(), rhs_func.vector());
 auto solution = make_discrete_function<V>(space);
-XT::LA::make_solver(lhs_op.matrix()).apply(rhs_func.vector(), solution.dofs().vector());
+XT::LA::make_solver(lhs_op.matrix()).apply(rhs_func.vector(),
+                                           solution.dofs().vector());
 ```
 
 
@@ -306,7 +315,8 @@ We can then compute the `H^1` semi and the `L^2` error like:
 const auto error = solution - exact_solution.as_grid_function<E>();
 
 auto h1_prod = make_localizable_bilinear_form(grid_view, error, error);
-h1_prod.append(LocalElementIntegralBilinearForm<E>(LocalEllipticIntegrand<E>(diff_f, diff_t)));
+h1_prod.append(LocalElementIntegralBilinearForm<E>(LocalEllipticIntegrand<E>(diff_f,
+                                                                             diff_t)));
 
 auto l2_prod = make_localizable_bilinear_form(grid_view, error, error);
 l2_prod.append(LocalElementIntegralBilinearForm<E>(LocalElementProductIntegrand<E>()));
@@ -338,15 +348,15 @@ All we need to change in the above implementation is
   #include <dune/gdt/local/integrands/elliptic-ipdg.hh>
 
   lhs_op.append(LocalIntersectionIntegralBilinearForm<I>(
-                    LocalEllipticIpdgIntegrands::Inner<I>(diff_f, diff_t)), {},
+                  LocalEllipticIpdgIntegrands::Inner<I>(diff_f, diff_t)), {},
                 XT::Grid::ApplyOn::InnerIntersectionsOnce<GV>());
   ```
 * and the corresponding terms on the Dirichlet boundary
   ```c++
   lhs_op.append(LocalIntersectionIntegralBilinearForm<I>(
-                    LocalEllipticIpdgIntegrands::DirichletBoundaryLhs<I>(diff_f, diff_t)), {},
+                  LocalEllipticIpdgIntegrands::DirichletBoundaryLhs<I>(diff_f, diff_t)), {},
                 XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(
-                    boundary_info,
-                    new XT::Grid::DirichletBoundary()));
+                  boundary_info,
+                  new XT::Grid::DirichletBoundary()));
   ```
 * no Dirichlet constraints
