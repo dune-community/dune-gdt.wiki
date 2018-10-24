@@ -130,11 +130,10 @@ We also ship some often used local integrands, so the above is equivalent to
 #include <dune/gdt/local/integrands/elliptic.hh>
 
 const LocalElementIntegralBilinearForm<E>
-  local_bilinear_form(LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(),
-                                                kappa.as_grid_function<E>()));
+  local_bilinear_form(LocalEllipticIntegrand<E>(diff_f, diff_t));
 ```
 
-is `lambda` and `kappa` are suitable data functions from dune-xt-functions (which will be detailed later).
+Here, `diff_f` and `diff_t` are suitable data functions from dune-xt-functions (which will be detailed later) modeling `lambda` and `kappa`.
 The advantage of the provided `LocalEllipticIntegrand` is also that it is a bit more memory efficient (reusing `test_grads` and `ansatz_grads` for instance). 
 
 Given this local bilinear form, we can assemble the matrix representation of `b` into the `lhs_op` by:
@@ -151,8 +150,7 @@ Since, on `append()`, the local bilinear form is copied for each thread anyway, 
 
 ```c++
 auto lhs_op = make_matrix_operator<M>(space, Stencil::element);
-lhs_op.append(LocalElementIntegralBilinearForm<E>(
-    LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(), kappa.as_grid_function<E>())));
+lhs_op.append(LocalElementIntegralBilinearForm<E>(LocalEllipticIntegrand<E>(diff_f, diff_t)));
 ```
 
 Similarly for the right hand side, we create a functional which will assemble its vector representation for a nontrivial force `f`:
@@ -256,8 +254,7 @@ boundary_info.register_new_normal({1., 0.}, new XT::Grid::DirichletBoundary());
 auto space = make_continuous_lagrange_space(grid_view, /*polorder=*/1);
 
 auto lhs_op = make_matrix_operator<M>(space, Stencil::element);
-lhs_op.append(LocalElementIntegralBilinearForm<E>(
-    LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(), kappa.as_grid_function<E>())));
+lhs_op.append(LocalElementIntegralBilinearForm<E>(LocalEllipticIntegrand<E>(diff_f, diff_t)));
 
 auto rhs_func = make_vector_functional<V>(space);
 rhs_func.append(LocalElementIntegralFunctional<E>(
@@ -307,9 +304,7 @@ We can then compute the `H^1` semi and the `L^2` error like:
 const auto error = solution - exact_solution.as_grid_function<E>();
 
 auto h1_prod = make_localizable_bilinear_form(grid_view, error, error);
-h1_prod.append(LocalElementIntegralBilinearForm<E>(
-    LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(),
-                              kappa.as_grid_function<E>())));
+h1_prod.append(LocalElementIntegralBilinearForm<E>(LocalEllipticIntegrand<E>(diff_f, diff_t)));
 
 auto l2_prod = make_localizable_bilinear_form(grid_view, error, error);
 l2_prod.append(LocalElementIntegralBilinearForm<E>(LocalElementProductIntegrand<E>()));
