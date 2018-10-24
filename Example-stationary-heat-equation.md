@@ -200,8 +200,8 @@ and then by using the correct integrand, and to directly `append` it for assembl
 
 auto rhs_func = make_vector_functional<V>(space);
 rhs_func.append(LocalElementIntegralFunctional<E>(
-    local_binary_to_unary_element_integrand(force.as_grid_function<E>(),
-                                            LocalElementProductIntegrand<E>())));
+    local_binary_to_unary_element_integrand(LocalElementProductIntegrand<E>(),
+                                            force.as_grid_function<E>())));
 ```
 
 We are now ready to actually assemble the matrix- and vector representation of the bilinear form and functional, but we also need to determine all DoFs which lie on the Dirichlet boundary to solve the arising linear system:
@@ -240,6 +240,43 @@ solution.visualize("solution");
     for (auto type : {"superlu", "bicgstab.ssor", "bicgstab.amg.ssor", "bicgstab.amg.ilu0"})
       linear_solver.apply(rhs_func.vector(), solution.dofs().vector(), type);
     ```
+
+Apart from creating the data functions, the complete code to solve the stationary heat equation with trivial Dirichlet boundary values for given data functions is:
+
+```c++
+auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/0., /*upper_right=*/1., /*num_elements=*/128);
+auto grid_view = grid.leaf_view();
+
+XT::Grid::NormalBasedBoundaryInfo<I> boundary_info;
+boundary_info.register_new_normal({0., -1.}, new XT::Grid::DirichletBoundary());
+boundary_info.register_new_normal({0., 1.}, new XT::Grid::DirichletBoundary());
+boundary_info.register_new_normal({-1., 0.}, new XT::Grid::DirichletBoundary());
+boundary_info.register_new_normal({1., 0.}, new XT::Grid::DirichletBoundary());
+
+auto space = make_continuous_lagrange_space(grid_view, /*polorder=*/1);
+
+auto lhs_op = make_matrix_operator<M>(space, Stencil::element);
+lhs_op.append(LocalElementIntegralBilinearForm<E>(
+    LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(), kappa.as_grid_function<E>())));
+
+auto rhs_func = make_vector_functional<V>(space);
+rhs_func.append(LocalElementIntegralFunctional<E>(
+    local_binary_to_unary_element_integrand(force.as_grid_function<E>(), LocalElementProductIntegrand<E>())));
+
+auto dirichlet_constraints = make_dirichlet_constraints(space, boundary_info);
+
+auto walker = XT::Grid::make_walker(grid_view);
+walker.append(lhs_op);
+walker.append(rhs_func);
+walker.append(dirichlet_constraints);
+walker.walk(/*thread_parallel=*/true);
+
+dirichlet_constraints.apply(lhs_op.matrix(), rhs_func.vector());
+auto solution = make_discrete_function<V>(space);
+XT::LA::make_solver(lhs_op.matrix()).apply(rhs_func.vector(), solution.dofs().vector());
+```
+
+
 
 ## computing some error norms
 
@@ -283,4 +320,16 @@ walker.walk(/*thread_parallel=*/true);
 
 std::cout << "error in H^1 semi-norm: " << std::sqrt(h1_prod.result());
 std::cout << "error in L^2 norm:      " << std::sqrt(l2_prod.result());
+```
+
+## extension to nontrivial Neumann Boundary values
+
+First we alter our definition of the boundary types to have a Dirichlet boundary on the top and bottom, and Neumann boundary left and right:
+
+```c++
+XT::Grid::NormalBasedBoundaryInfo<I> boundary_info;
+boundary_info.register_new_normal({0., -1.}, new XT::Grid::DirichletBoundary());
+boundary_info.register_new_normal({0., 1.}, new XT::Grid::DirichletBoundary());
+boundary_info.register_new_normal({-1., 0.}, new XT::Grid::NeumannBoundary());
+boundary_info.register_new_normal({1., 0.}, new XT::Grid::NeumannBoundary());
 ```
