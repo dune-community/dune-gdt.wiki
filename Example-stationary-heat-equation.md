@@ -158,6 +158,9 @@ lhs_op.append(LocalElementIntegralBilinearForm<E>(
 Similarly for the right hand side, we create a functional which will assemble its vector representation for a nontrivial force `f`:
 
 ```c++
+#include <dune/gdt/functionals/vector-based.hh>
+#include <dune/gdt/local/functionals/integrals.hh>
+
 auto rhs_func = make_vector_functional<V>(space);
 rhs_func.append(LocalElementIntegralFunctional<E>(
     /*integrand_order=*/[](
@@ -175,4 +178,28 @@ rhs_func.append(LocalElementIntegralFunctional<E>(
         for (size_t ii = 0; ii < test_base.size(param); ++ii)
           result[ii] = f_value * test_values[ii];
     }));
+```
+
+As for the local bilinear form, dune-gdt already ships suitable local integrands. The local integrand to model a producct between two bases is the `LocalElementProductIntegrand`. This is again an integrand which expects a test and an ansatz basis. To be usable in the functional, we need to fix one argument of the local integrand (namely to be the force `f`), which we achieve by first creating a corresponding data function,
+
+```c++
+#include <dune/xt/functions/generic/function.hh>
+
+const XT::Functions::GenericFunction<d> force(
+  3,
+  [](const auto& x, const auto& /*param*/) {
+      return M_PI_2 * M_PI * std::cos(M_PI_2 * x[0]) * std::cos(M_PI_2 * x[1]);
+  });
+```
+
+and then by using the correct integrand, and to directly `append` it for assembly to the vector functional:
+
+```c++
+#include <dune/gdt/local/integrands/conversion.hh>
+#include <dune/gdt/local/integrands/product.hh>
+
+auto rhs_func = make_vector_functional<V>(space);
+rhs_func.append(LocalElementIntegralFunctional<E>(
+    local_binary_to_unary_element_integrand(force.as_grid_function<E>(),
+                                            LocalElementProductIntegrand<E>())));
 ```
