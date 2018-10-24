@@ -84,6 +84,11 @@ Next we create the conforming space of globally continuous Lagrange polynomials,
 
 ```c++
 #include <dune/gdt/spaces/h1/continuous-lagrange.hh>
+#include <dune/gdt/operators/matrix-based.hh>
 
 auto space = make_continuous_lagrange_space(grid_view, /*polorder=*/1);
+auto lhs_op = make_matrix_operator<M>(space, Stencil::element);
 ```
+
+* explain `make_matrix_operator<M>`, sparsity pattern, etc.
+
