@@ -80,7 +80,7 @@ boundary_info.register_new_normal({1., 0.}, new XT::Grid::DirichletBoundary());
 If we want more complicated grids (e.g. using `gmesh`, we can use another [`GridProvider` from dune-xt-grid](https://github.com/dune-community/dune-xt-grid/tree/master/dune/xt/grid/gridprovider).
 The `grid_view` now is the actual partition of `\Omega`.
 
-Next we create the conforming space of globally continuous Lagrange polynomials, `S_h^p` and a matrix operator to represent the bilinear form `b(u, v)` (or rather the respective induced operator `B`):
+Next we create the conforming space of globally continuous Lagrange polynomials, `S_h^p` and a matrix operator mapping from `S_h^p -> S_h^p` (or rather into its dual, which we identify with `S_h^p` in the discrete setting):
 
 ```c++
 #include <dune/gdt/spaces/h1/continuous-lagrange.hh>
