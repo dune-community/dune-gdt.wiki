@@ -69,7 +69,9 @@ using V = XT::LA::IstlDenseVector<double>;          // Vector
 After initializing the MPI helper and parsing the command line, the `main` starts with creating a grid and defining the type of the domain boundary:
 
 ```c++
-auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/-1., /*upper_right=*/1., /*num_elements=*/128);
+auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/-1.,
+                                        /*upper_right=*/1.,
+                                        /*num_elements_per_dim=*/128);
 auto grid_view = grid.leaf_view();
 
 XT::Grid::NormalBasedBoundaryInfo<I> boundary_info;
