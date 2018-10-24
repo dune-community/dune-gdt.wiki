@@ -38,3 +38,43 @@ l_{g_N} := \int_{\Gamma_N} g_N v \ds
 ```
 
 respectively.
+
+# A conforming approximation
+
+We start with a simpler problem in 2d on the unit cube with trivial Dirichlet boundary values and no Neumann boundary.
+To begin with, apart from non Dune specific includes we have these includes and global defines:
+
+```c++
+#include <dune/xt/la/container/istl.hh>
+#include <dune/xt/grid/boundaryinfo.hh>
+#include <dune/xt/grid/grids.hh>
+#include <dune/xt/grid/gridprovider/cube.hh>
+#include <dune/xt/grid/type_traits.hh>
+
+using namespace Dune;
+using namespace Dune::GDT;
+
+
+using G = YASP_2D_EQUIDISTANT_OFFSET;
+static const constexpr size_t d = G::dimension;
+using GV = typename G::LeafGridView;
+using E = XT::Grid::extract_entity_t<GV>;           // Type of Codim 0 elements of the grid.
+using I = XT::Grid::extract_intersection_t<GV>;     // Type of the Codim 1 intersection between two Codim 1 elements.
+using M = XT::LA::IstlRowMajorSparseMatrix<double>; // Matrix
+using V = XT::LA::IstlDenseVector<double>;          // Vector
+```
+
+After initializing the MPI helper and parsing the command line, the `main` starts with creating a grid and defining the type of the domain boundary:
+
+```c++
+    auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/0., /*upper_right=*/1., /*num_elements=*/128);
+    auto grid_view = grid.leaf_view();
+
+    XT::Grid::NormalBasedBoundaryInfo<I> boundary_info;
+    boundary_info.register_new_normal({0., -1.}, new XT::Grid::DirichletBoundary());
+    boundary_info.register_new_normal({0., 1.}, new XT::Grid::DirichletBoundary());
+    boundary_info.register_new_normal({-1., 0.}, new XT::Grid::DirichletBoundary());
+    boundary_info.register_new_normal({1., 0.}, new XT::Grid::DirichletBoundary());
+```
+
+If we want more complicated grids (e.g. from `gmesh`, we can use another [`GridProvider` from dune-xt-grid](https://github.com/dune-community/dune-xt-grid/tree/master/dune/xt/grid/gridprovider).
