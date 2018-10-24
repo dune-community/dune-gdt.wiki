@@ -203,3 +203,40 @@ rhs_func.append(LocalElementIntegralFunctional<E>(
     local_binary_to_unary_element_integrand(force.as_grid_function<E>(),
                                             LocalElementProductIntegrand<E>())));
 ```
+
+We are now ready to actually assemble the matrix- and vector representation of the bilinear form and functional, but we also need to determine all DoFs which lie on the Dirichlet boundary to solve the arising linear system:
+
+```c++
+#include <dune/gdt/tools/dirichlet-constraints.hh>
+auto dirichlet_constraints = make_dirichlet_constraints(space, boundary_info);
+
+auto walker = XT::Grid::make_walker(grid_view);
+walker.append(lhs_op);
+walker.append(rhs_func);
+walker.append(dirichlet_constraints);
+walker.walk(/*thread_parallel=*/true);
+```
+
+* explain:
+  - the walker, that we can do all the work in one grid walk, the walker takes care about parallel execution
+  - that the dirichlet constraints are also copied for each thrad, so each thread assemles the DoFs which belong to is partition. But after the walk these are all collected into the object `dirichlet_constraints`, so this must not be a temporary.
+
+Now we are in the position to clear all Dirichlet Dofs and to solve the linear system:
+
+```c++
+dirichlet_constraints.apply(lhs_op.matrix(), rhs_func.vector());
+
+auto solution = make_discrete_function<V>(space);
+XT::LA::make_solver(lhs_op.matrix()).apply(rhs_func.vector(), solution.dofs().vector());
+
+solution.visualize("solution");
+```
+
+* explain:
+  - discrete function creates a matching vector or takes a reference to an existing one
+  - different solvers are available by
+    ```c++
+    auto linear_solver = XT::LA::make_solver(lhs_op.matrix());
+    for (auto type : {"superlu", "bicgstab.ssor", "bicgstab.amg.ssor", "bicgstab.amg.ilu0"})
+      linear_solver.apply(rhs_func.vector(), solution.dofs().vector(), type);
+    ```
