@@ -6,7 +6,9 @@ We consider the stationary heat equation in a domain ![\Omega \subset \mathbb{R}
 
 given
 
-* a diffusion tensor `\kappa \in L^\infty(\Omega)^{d \times d}`,
+* a diffusion factor `\lambda \in L^\infty(\Omega)` and
+  a diffusion tensor `\kappa \in L^\infty(\Omega)^{d \times d}`
+  [such that `\lambda\kappa \in  L^\infty(\Omega)^{d \times d}`],
 * a force `f \in L^2(\Omega)`
 * Dirichlet boundary values `g_D \in H^{1/2}(\Gamma_D)` and
 * Neumann boundary values `g_N \in H^{1/2}(\Gamma_N)`
@@ -117,7 +119,23 @@ const LocalElementIntegralBilinearForm<E> local_bilinear_form(
     });
 ```
 
-* explain quadrature, test and ansatz base are not shape functions but the global basis restricted to the element, x is reference element point
+* explain:
+  - quadrature, x is reference element point
+  - test and ansatz base are not shape functions but the global basis restricted to the element,
+  - `test_grads` is `std::vector<FieldMatrix<double, r, d>>` (for each element of the basis, we have the jacobian as a `FieldMatrix<double, r, d>`, where in our case `r = 1`)
+
+We also ship some often used local integrands, so the above is equivalent to
+
+```c++
+#include <dune/gdt/local/integrands/elliptic.hh>
+
+const LocalElementIntegralBilinearForm<E>
+  local_bilinear_form(LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(),
+                                                kappa.as_grid_function<E>()));
+```
+
+is `lambda` and `kappa` are suitable data functions from dune-xt-functions (which will be detailed later).
+The advantage of the provided `LocalEllipticIntegrand` is also that it is a bit more memory efficient (reusing `test_grads` and `ansatz_grads` for instance). 
 
 Given this local bilinear form, we can assemble the matrix representation of `b` into the `lhs_op` by:
 
@@ -128,3 +146,11 @@ lhs_op.append(local_bilinear_form);
 * explain:
   - matrix op knows what to do with a local bilinear form: local assembler (localizes the basis to the grid element, calls the local bilinear form, uses the mapper of the space to copy the local result into the global matrix),
   - matrix op is a grid walker (will apply the local assembler on each element, we have no control over the ordering, local assembler is applied in parallel, is copied for each thread, including the local bilinear form)
+
+Since, on `append()`, the local bilinear form is copied for each thread anyway, there is no need to keep the local bilinear form as a separate object, so the above is equivalent to
+
+```c++
+lhs_op.append(LocalElementIntegralBilinearForm<E>(
+                  LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(),
+                                            kappa.as_grid_function<E>())));
+```
