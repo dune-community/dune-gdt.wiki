@@ -360,3 +360,18 @@ All we need to change in the above implementation is
                   new XT::Grid::DirichletBoundary()));
   ```
 * no Dirichlet constraints
+
+To conclude, the complete SWIPDG bilinear form is given by
+
+```c++
+auto lhs_op = make_matrix_operator<M>(space, Stencil::element_and_intersection);
+lhs_op.append(LocalElementIntegralBilinearForm<E>(
+                LocalEllipticIntegrand<E>(diff_f, diff_t)));
+lhs_op.append(LocalIntersectionIntegralBilinearForm<I>(
+                LocalEllipticIpdgIntegrands::Inner<I>(diff_f, diff_t)), {},
+              XT::Grid::ApplyOn::InnerIntersectionsOnce<GV>());
+lhs_op.append(LocalIntersectionIntegralBilinearForm<I>(
+                LocalEllipticIpdgIntegrands::DirichletBoundaryLhs<I>(diff_f, diff_t)), {},
+              XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(
+                boundary_info, new XT::Grid::DirichletBoundary()));
+```
