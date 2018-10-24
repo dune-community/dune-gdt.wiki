@@ -67,14 +67,23 @@ using V = XT::LA::IstlDenseVector<double>;          // Vector
 After initializing the MPI helper and parsing the command line, the `main` starts with creating a grid and defining the type of the domain boundary:
 
 ```c++
-    auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/0., /*upper_right=*/1., /*num_elements=*/128);
-    auto grid_view = grid.leaf_view();
+auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/0., /*upper_right=*/1., /*num_elements=*/128);
+auto grid_view = grid.leaf_view();
 
-    XT::Grid::NormalBasedBoundaryInfo<I> boundary_info;
-    boundary_info.register_new_normal({0., -1.}, new XT::Grid::DirichletBoundary());
-    boundary_info.register_new_normal({0., 1.}, new XT::Grid::DirichletBoundary());
-    boundary_info.register_new_normal({-1., 0.}, new XT::Grid::DirichletBoundary());
-    boundary_info.register_new_normal({1., 0.}, new XT::Grid::DirichletBoundary());
+XT::Grid::NormalBasedBoundaryInfo<I> boundary_info;
+boundary_info.register_new_normal({0., -1.}, new XT::Grid::DirichletBoundary());
+boundary_info.register_new_normal({0., 1.}, new XT::Grid::DirichletBoundary());
+boundary_info.register_new_normal({-1., 0.}, new XT::Grid::DirichletBoundary());
+boundary_info.register_new_normal({1., 0.}, new XT::Grid::DirichletBoundary());
 ```
 
-If we want more complicated grids (e.g. from `gmesh`, we can use another [`GridProvider` from dune-xt-grid](https://github.com/dune-community/dune-xt-grid/tree/master/dune/xt/grid/gridprovider).
+If we want more complicated grids (e.g. using `gmesh`, we can use another [`GridProvider` from dune-xt-grid](https://github.com/dune-community/dune-xt-grid/tree/master/dune/xt/grid/gridprovider).
+The `grid_view` now is the actual partition of `\Omega`.
+
+Next we create the conforming space of globally continuous Lagrange polynomials, `S_h^p` and a matrix operator to represent the bilinear form `b(u, v)` (or rather the respective induced operator `B`):
+
+```c++
+#include <dune/gdt/spaces/h1/continuous-lagrange.hh>
+
+auto space = make_continuous_lagrange_space(grid_view, /*polorder=*/1);
+```
