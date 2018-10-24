@@ -240,3 +240,45 @@ solution.visualize("solution");
     for (auto type : {"superlu", "bicgstab.ssor", "bicgstab.amg.ssor", "bicgstab.amg.ilu0"})
       linear_solver.apply(rhs_func.vector(), solution.dofs().vector(), type);
     ```
+
+## computing some error norms
+
+First we need to create a data function to represent the exact solution:
+
+```c++
+const XT::Functions::GenericFunction<d> exact_solution(
+    3,
+    /*evaluate=*/[](const auto& x,
+                    const auto& /*param*/) { return std::cos(M_PI_2 * x[0]) * std::cos(M_PI_2 * x[1]); },
+    /*name=*/"exact_solution",
+    /*parameter_type=*/{},
+    /*jacobian=*/
+    [](const auto& x, const auto& /*param*/) {
+      const auto pre = -0.5 * M_PI;
+      const auto x_arg = M_PI_2 * x[0];
+      const auto y_arg = M_PI_2 * x[1];
+      FieldMatrix<double, 1, d> result;
+      result[0] = {pre * std::sin(x_arg) * std::cos(y_arg), pre * std::cos(x_arg) * std::sin(y_arg)};
+      return result;
+    });
+```
+
+We can then compute the `H^1` semi and the `L^2` error like:
+
+```c++
+const auto error = solution - exact_solution.as_grid_function<E>();
+
+auto h1_prod = make_localizable_bilinear_form(grid_view, error, error);
+h1_prod.append(LocalElementIntegralBilinearForm<E>(
+    LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(), kappa.as_grid_function<E>())));
+
+auto l2_prod = make_localizable_bilinear_form(grid_view, error, error);
+l2_prod.append(LocalElementIntegralBilinearForm<E>(LocalElementProductIntegrand<E>()));
+
+walker.append(h1_prod);
+walker.append(l2_prod);
+walker.walk(/*thread_parallel=*/true);
+
+std::cout << "error in H^1 semi-norm: " << std::sqrt(h1_prod.result());
+std::cout << "error in L^2 norm:      " << std::sqrt(l2_prod.result());
+```
