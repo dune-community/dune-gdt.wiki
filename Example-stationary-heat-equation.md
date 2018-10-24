@@ -94,7 +94,7 @@ auto lhs_op = make_matrix_operator<M>(space, Stencil::element);
 
 * explain `make_matrix_operator<M>`, sparsity pattern, etc.
 
-Let es next define the local bilinear form which models the restriction of `b` to a single grid element, applied to the restriction of the global basis of the test and ansatz space to the element:
+Let us next define the local bilinear form which models the restriction of `b` to a single grid element, applied to the restriction of the global basis of the test and ansatz space to the element:
 
 ```c++
 const LocalElementIntegralBilinearForm<E> local_bilinear_form(
@@ -147,10 +147,31 @@ lhs_op.append(local_bilinear_form);
   - matrix op knows what to do with a local bilinear form: local assembler (localizes the basis to the grid element, calls the local bilinear form, uses the mapper of the space to copy the local result into the global matrix),
   - matrix op is a grid walker (will apply the local assembler on each element, we have no control over the ordering, local assembler is applied in parallel, is copied for each thread, including the local bilinear form)
 
-Since, on `append()`, the local bilinear form is copied for each thread anyway, there is no need to keep the local bilinear form as a separate object, so the above is equivalent to
+Since, on `append()`, the local bilinear form is copied for each thread anyway, there is not even a need to keep the local bilinear form as a separate object. To conclude the definition of the operator: to obtain the matrix representation of `b` we only require:
 
 ```c++
+auto lhs_op = make_matrix_operator<M>(space, Stencil::element);
 lhs_op.append(LocalElementIntegralBilinearForm<E>(
-                  LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(),
-                                            kappa.as_grid_function<E>())));
+    LocalEllipticIntegrand<E>(lambda.as_grid_function<E>(), kappa.as_grid_function<E>())));
+```
+
+Similarly for the right hand side, we create a functional which will assemble its vector representation for a nontrivial force `f`:
+
+```c++
+auto rhs_func = make_vector_functional<V>(space);
+rhs_func.append(LocalElementIntegralFunctional<E>(
+    /*integrand_order=*/[](
+      const auto& test_base, const auto& param) {
+        return test_base.order(param) + 3; },
+    /*integrand_evaluate=*/[](
+      const auto& test_base,
+      const auto& x_local,
+      auto& result,
+      const auto& param) {
+        const auto x_global = test_base.element().geometry().global(point_in_reference_element);
+        const auto f_value = M_PI_2 * M_PI * std::cos(M_PI_2 * x_global[0]) * std::cos(M_PI_2 * x_global[1]);
+        const auto test_values = test_base.evaluate_set(x_local, param);
+        for (size_t ii = 0; ii < test_base.size(param); ++ii)
+          result[ii] = f_value * test_values[ii];
+    }));
 ```
