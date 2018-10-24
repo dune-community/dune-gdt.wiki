@@ -69,7 +69,7 @@ using V = XT::LA::IstlDenseVector<double>;          // Vector
 After initializing the MPI helper and parsing the command line, the `main` starts with creating a grid and defining the type of the domain boundary:
 
 ```c++
-auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/0., /*upper_right=*/1., /*num_elements=*/128);
+auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/-1., /*upper_right=*/1., /*num_elements=*/128);
 auto grid_view = grid.leaf_view();
 
 XT::Grid::NormalBasedBoundaryInfo<I> boundary_info;
@@ -318,18 +318,38 @@ walker.append(h1_prod);
 walker.append(l2_prod);
 walker.walk(/*thread_parallel=*/true);
 
-std::cout << "error in H^1 semi-norm: " << std::sqrt(h1_prod.result());
-std::cout << "error in L^2 norm:      " << std::sqrt(l2_prod.result());
+std::cout << "error in H^1 semi-norm: " << std::sqrt(h1_prod.result()) << std::endl;
+std::cout << "error in L^2 norm:      " << std::sqrt(l2_prod.result()) << std::endl;
 ```
 
-## extension to nontrivial Neumann Boundary values
+# A nonconforming approximation
 
-First we alter our definition of the boundary types to have a Dirichlet boundary on the top and bottom, and Neumann boundary left and right:
+All we need to change in the above implementation is
 
-```c++
-XT::Grid::NormalBasedBoundaryInfo<I> boundary_info;
-boundary_info.register_new_normal({0., -1.}, new XT::Grid::DirichletBoundary());
-boundary_info.register_new_normal({0., 1.}, new XT::Grid::DirichletBoundary());
-boundary_info.register_new_normal({-1., 0.}, new XT::Grid::NeumannBoundary());
-boundary_info.register_new_normal({1., 0.}, new XT::Grid::NeumannBoundary());
-```
+* the discrete function space
+  ```c++
+  #include <dune/gdt/spaces/l2/discontinuous-lagrange.hh>
+
+  auto space = make_discontinuous_lagrange_space(grid_view, /*polorder=*/1);
+  ```
+* the sparsity pattern of the matrix operator
+  ```c++
+  auto lhs_op = make_matrix_operator<M>(space, Stencil::element_and_intersection);
+  ```
+* additional coupling terms on the inner intersections
+  ```c++
+  #include <dune/gdt/local/integrands/elliptic-ipdg.hh>
+
+  lhs_op.append(LocalIntersectionIntegralBilinearForm<I>(
+                    LocalEllipticIpdgIntegrands::Inner<I>(diff_f, diff_t)), {},
+                XT::Grid::ApplyOn::InnerIntersectionsOnce<GV>());
+  ```
+* and the corresponding terms on the Dirichlet boundary
+  ```c++
+  lhs_op.append(LocalIntersectionIntegralBilinearForm<I>(
+                    LocalEllipticIpdgIntegrands::DirichletBoundaryLhs<I>(diff_f, diff_t)), {},
+                XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(
+                    boundary_info,
+                    new XT::Grid::DirichletBoundary()));
+  ```
+* no Dirichlet constraints
