@@ -248,7 +248,7 @@ solution.visualize("solution");
 Apart from creating the data functions, the complete code to solve the stationary heat equation with trivial Dirichlet boundary values for given data functions is:
 
 ```c++
-auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/0.,
+auto grid = XT::Grid::make_cube_grid<G>(/*lower_left=*/-1.,
                                         /*upper_right=*/1.,
                                         /*num_elements_per_dim=*/128);
 auto grid_view = grid.leaf_view();
