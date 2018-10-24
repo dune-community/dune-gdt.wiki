@@ -168,8 +168,9 @@ rhs_func.append(LocalElementIntegralFunctional<E>(
       const auto& x_local,
       auto& result,
       const auto& param) {
-        const auto x_global = test_base.element().geometry().global(point_in_reference_element);
-        const auto f_value = M_PI_2 * M_PI * std::cos(M_PI_2 * x_global[0]) * std::cos(M_PI_2 * x_global[1]);
+        const auto x_global = test_base.element().geometry().global(x_local);
+        const auto f_value = M_PI_2 * M_PI * std::cos(M_PI_2 * x_global[0])
+                                           * std::cos(M_PI_2 * x_global[1]);
         const auto test_values = test_base.evaluate_set(x_local, param);
         for (size_t ii = 0; ii < test_base.size(param); ++ii)
           result[ii] = f_value * test_values[ii];
