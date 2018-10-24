@@ -92,3 +92,39 @@ auto lhs_op = make_matrix_operator<M>(space, Stencil::element);
 
 * explain `make_matrix_operator<M>`, sparsity pattern, etc.
 
+Let es next define the local bilinear form which models the restriction of `b` to a single grid element, applied to the restriction of the global basis of the test and ansatz space to the element:
+
+```c++
+const LocalElementIntegralBilinearForm<E> local_bilinear_form(
+    /*integrand_order=*/[](
+        const auto& test_base,
+        const auto& ansatz_base,
+        const auto& param) {
+          return   std::max(test_base.order(param) - 1, 0)
+                 + std::max(ansatz_base.order(param) - 1, 0);
+    },
+    /*integrand_evaluate=*/[](
+       const auto& test_base,
+       const auto& ansatz_base,
+       const auto& x,
+       auto& result,
+       const auto& param) {
+         const auto test_grads = test_base.jacobians_of_set(x, param);
+         const auto ansatz_grads = ansatz_base.jacobians_of_set(x, param);
+         for (size_t ii = 0; ii < test_base.size(param); ++ii)
+           for (size_t jj = 0; jj < ansatz_base.size(param); ++jj)
+             result[ii][jj] = 1.0 * test_grads[ii][0] * ansatz_grads[jj][0];
+    });
+```
+
+* explain quadrature, test and ansatz base are not shape functions but the global basis restricted to the element, x is reference element point
+
+Given this local bilinear form, we can assemble the matrix representation of `b` into the `lhs_op` by:
+
+```c++
+lhs_op.append(local_bilinear_form);
+```
+
+* explain:
+  - matrix op knows what to do with a local bilinear form: local assembler (localizes the basis to the grid element, calls the local bilinear form, uses the mapper of the space to copy the local result into the global matrix),
+  - matrix op is a grid walker (will apply the local assembler on each element, we have no control over the ordering, local assembler is applied in parallel, is copied for each thread, including the local bilinear form)
